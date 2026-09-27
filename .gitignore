@@ -1,0 +1,11 @@
+# Python / JAX caches
+__pycache__/
+*.py[cod]
+
+# Build & Installation metadata
+*.egg-info/
+.editable/
+
+# Generated simulation outputs
+*.h5
+*.png
