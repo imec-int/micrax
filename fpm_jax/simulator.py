@@ -59,7 +59,7 @@ class FPMSimulator:
                 jax.random.normal(key, shape=normalized_images.shape)
                 * self.config.noise_std
             )
-            noisy_images = jnp.clip(normalized_images + noise, a_min=0.0)
+            noisy_images = jnp.maximum(normalized_images + noise, 0.0)
         else:
             noisy_images = normalized_images
 

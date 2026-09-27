@@ -86,7 +86,7 @@ def simulate_single_led(
     return jnp.abs(field_lr) ** 2
 
 
-@jax.jit
+@jax.jit(static_argnames=("config",))
 def fpm_forward_pass(
     reflectivity: jnp.ndarray,
     height_map: jnp.ndarray,
