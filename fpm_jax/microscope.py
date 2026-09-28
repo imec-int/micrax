@@ -1,0 +1,100 @@
+"""High-level Object-Oriented FPMMicroscope interface."""
+
+import json
+from typing import Any, Dict, Optional, Tuple
+import jax.numpy as jnp
+import numpy as np
+
+from .components import CameraSensor, LEDMatrix, ObjectiveLens
+from .config import FPMConfig
+from .reconstruction import reconstruct_epie
+from .simulator import FPMSimulator
+
+
+class FPMMicroscope:
+    """Object-Oriented representation of an FPM Reflection Microscope."""
+
+    def __init__(
+        self,
+        lens: Optional[ObjectiveLens] = None,
+        source: Optional[LEDMatrix] = None,
+        sensor: Optional[CameraSensor] = None,
+        sr_factor: int = 4,
+    ):
+        """Instantiates an FPM Microscope using physical modular components.
+
+        Defaults to standard optical setup if components are omitted.
+        """
+        self.lens = lens if lens is not None else ObjectiveLens()
+        self.source = source if source is not None else LEDMatrix()
+        self.sensor = sensor if sensor is not None else CameraSensor()
+        self.sr_factor = sr_factor
+
+        # Generate internal JAX-compatible configuration & simulator
+        self.config = FPMConfig.from_components(
+            lens=self.lens,
+            source=self.source,
+            sensor=self.sensor,
+            sr_factor=self.sr_factor,
+        )
+        self._simulator = FPMSimulator(self.config)
+
+    def capture(
+        self,
+        reflectivity: np.ndarray,
+        height_map: np.ndarray,
+        seed: int = 42,
+    ) -> Tuple[jnp.ndarray, jnp.ndarray]:
+        """Simulates sequence capture for input sample surface maps."""
+        return self._simulator.simulate(reflectivity, height_map, seed=seed)
+
+    def reconstruct(
+        self,
+        images_lr: np.ndarray,
+        num_iters: int = 15,
+        alpha: float = 1.0,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Reconstructs high-resolution complex object (amplitude and height)."""
+        return reconstruct_epie(images_lr, self.config, num_iters=num_iters, alpha=alpha)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serializes microscope specifications into a dictionary."""
+        return {
+            "lens": {
+                "na": self.lens.na,
+                "wavelength": self.lens.wavelength,
+                "magnification": self.lens.magnification,
+            },
+            "source": {
+                "rows": self.source.rows,
+                "cols": self.source.cols,
+                "pitch": self.source.pitch,
+                "height": self.source.height,
+            },
+            "sensor": {
+                "pixel_size": self.sensor.pixel_size,
+                "noise_std": self.sensor.noise_std,
+            },
+            "sr_factor": self.sr_factor,
+        }
+
+    def save_config(self, filepath: str) -> None:
+        """Saves current microscope physical design to a JSON file."""
+        with open(filepath, "w") as f:
+            json.dump(self.to_dict(), f, indent=4)
+
+    @classmethod
+    def load_config(cls, filepath: str) -> "FPMMicroscope":
+        """Loads and instantiates an FPMMicroscope from a JSON file."""
+        with open(filepath, "r") as f:
+            data = json.load(f)
+
+        lens = ObjectiveLens(**data["lens"])
+        source = LEDMatrix(**data["source"])
+        sensor = CameraSensor(**data["sensor"])
+        return cls(
+            lens=lens,
+            source=source,
+            sensor=sensor,
+            sr_factor=data.get("sr_factor", 4),
+        )
