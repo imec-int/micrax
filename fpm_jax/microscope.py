@@ -72,7 +72,8 @@ class FPMMicroscope:
                 "height": self.source.height,
             },
             "sensor": {
-                "pixel_size": self.sensor.pixel_size,
+                "pixel_pitch": self.sensor.pixel_pitch,
+                "fill_factor": self.sensor.fill_factor,
                 "noise_std": self.sensor.noise_std,
             },
             "sr_factor": self.sr_factor,
@@ -91,7 +92,13 @@ class FPMMicroscope:
 
         lens = ObjectiveLens(**data["lens"])
         source = LEDMatrix(**data["source"])
-        sensor = CameraSensor(**data["sensor"])
+
+        # Manejo de compatibilidad para JSONs antiguos que usaban 'pixel_size'
+        sensor_data = data["sensor"].copy()
+        if "pixel_size" in sensor_data and "pixel_pitch" not in sensor_data:
+            sensor_data["pixel_pitch"] = sensor_data.pop("pixel_size")
+
+        sensor = CameraSensor(**sensor_data)
         return cls(
             lens=lens,
             source=source,

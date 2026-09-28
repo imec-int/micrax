@@ -32,7 +32,7 @@ def main():
     # 1. Custom Object-Oriented Microscope Setup
     lens = ObjectiveLens(na=0.12, wavelength=532e-9, magnification=10.0)
     source = LEDMatrix(rows=7, cols=7, pitch=4e-3, height=90e-3)
-    sensor = CameraSensor(pixel_size=6.5e-6, noise_std=0.005)
+    sensor = CameraSensor(pixel_pitch=6.5e-6, fill_factor=0.85, noise_std=0.005)
 
     microscope = FPMMicroscope(lens=lens, source=source, sensor=sensor, sr_factor=4)
 

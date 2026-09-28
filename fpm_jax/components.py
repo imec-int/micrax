@@ -30,9 +30,20 @@ class LEDMatrix:
         """Total count of LEDs in the array."""
         return self.rows * self.cols
 
-
 @dataclass(frozen=True)
 class CameraSensor:
-    """Represents the CMOS/CCD digital sensor specifications."""
-    pixel_size: float = 6.5e-6  # Low-resolution sensor pixel pitch (6.5 um)
-    noise_std: float = 0.005    # Gaussian read/thermal noise standard deviation
+    """Represents CMOS/CCD digital sensor specifications including physics-based sampling."""
+
+    pixel_pitch: float = 6.5e-6  # Physical distance between pixel centers (m)
+    fill_factor: float = 0.85    # Active area fraction (0.85 = 85% with microlenses)
+    noise_std: float = 0.005     # Read/thermal noise standard deviation
+
+    @property
+    def active_pixel_size(self) -> float:
+        """Physical width of the light-sensitive active area."""
+        return self.pixel_pitch * np.sqrt(self.fill_factor)
+
+    @property
+    def pixel_size(self) -> float:
+        """Backward compatibility alias for pixel pitch."""
+        return self.pixel_pitch
