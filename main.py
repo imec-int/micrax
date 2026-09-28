@@ -1,5 +1,4 @@
-"""Integration test script utilizing the new Object-Oriented FPMMicroscope API."""
-
+import json
 import os
 import time
 import matplotlib.pyplot as plt
@@ -14,12 +13,14 @@ from fpm_jax import (
 )
 
 
-def generate_synthetic_wafer(size: int = 512):
-    """Generates synthetic semiconductor pattern (Reflectivity & Height)."""
-    x = np.linspace(-10e-6, 10e-6, size)
+def generate_synthetic_wafer(microscope: FPMMicroscope, size: int = 512):
+    """Generates synthetic semiconductor pattern matched to microscope FOV."""
+    # Campo de visión físico (FOV) en metros según la resolución del microscopio
+    fov = size * microscope.config.pixel_size_hr
+    x = np.linspace(-fov / 2, fov / 2, size)
     X, Y = np.meshgrid(x, x)
 
-    reflectivity = ((np.sin(X * 1e6) > 0) & (np.sin(Y * 1e6) > 0)).astype(np.float32) * 0.7 + 0.2
+    reflectivity = ((np.sin(X * 3e5) > 0) & (np.sin(Y * 3e5) > 0)).astype(np.float32) * 0.7 + 0.2
     height_map = np.where(reflectivity > 0.5, 100e-9, 0.0).astype(np.float32)
 
     return reflectivity, height_map
@@ -29,7 +30,7 @@ def main():
     print("=== Starting OO FPMMicroscope Simulation Pipeline ===")
 
     # 1. Custom Object-Oriented Microscope Setup
-    lens = ObjectiveLens(na=0.12, wavelength=532e-9)
+    lens = ObjectiveLens(na=0.12, wavelength=532e-9, magnification=10.0)
     source = LEDMatrix(rows=7, cols=7, pitch=4e-3, height=90e-3)
     sensor = CameraSensor(pixel_size=6.5e-6, noise_std=0.005)
 
@@ -38,12 +39,20 @@ def main():
     # Save physical setup to JSON
     json_path = "custom_microscope.json"
     microscope.save_config(json_path)
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        datos = json.load(f)
+    print(json.dumps(datos, indent=4))
     print(f"Saved microscope hardware spec to JSON: '{json_path}'")
 
-    print(f"Microscope: {microscope.source.num_leds} LEDs | NA = {microscope.lens.na} | Wavelength = {microscope.lens.wavelength*1e9:.1f} nm")
+    print(
+        f"Microscope: {microscope.source.num_leds} LEDs | NA = {microscope.lens.na} | "
+        f"Wavelength = {microscope.lens.wavelength*1e9:.1f} nm | "
+        f"Sample Pixel Pitch = {microscope.config.pixel_size_lr*1e6:.2f} um"
+    )
 
     # 2. Generate Input Surface
-    reflectivity_gt, height_gt = generate_synthetic_wafer(size=512)
+    reflectivity_gt, height_gt = generate_synthetic_wafer(microscope, size=512)
 
     # 3. Simulate Capture
     print("Executing capture simulation with JAX GPU acceleration...")
