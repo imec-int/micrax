@@ -9,3 +9,12 @@ __pycache__/
 # Generated simulation outputs
 *.h5
 *.png
+
+
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+custom_microscope.json
+fpm_sample_dataset.h5
+fpm_simulation_result.png

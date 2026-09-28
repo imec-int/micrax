@@ -4,14 +4,13 @@ import time
 import matplotlib.pyplot as plt
 import numpy as np
 
-from fpm_jax import (
+from micrax import (
     CameraSensor,
     FPMMicroscope,
     LEDMatrix,
     ObjectiveLens,
     save_fpm_dataset_h5,
 )
-
 
 def generate_synthetic_wafer(microscope: FPMMicroscope, size: int = 512):
     """Generates synthetic semiconductor pattern matched to microscope FOV."""
