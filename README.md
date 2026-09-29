@@ -1,8 +1,8 @@
-# Fourier Ptychographic Microscopy (FPM) Reflection Simulator in JAX
+# What is Micrax
 
 High-performance, GPU-accelerated  Microscopy simulator. Built with JAX.
 
-## Project Structure
+# Project Structure
 ```text
 micrax/
 ├── micrax/                  # Core Python package
@@ -19,15 +19,17 @@ micrax/
 └── main.py                  # End-to-end execution script
 
 ```
-## Installation & Setup
+# Installation & Setup
 
-Install locally in editable mode:
+Download the repo and go to the repo folder on your terminal
+
+Install locally:
 
 ```python
-pip install -e .
+pip install  .
 ```
 
-## Quick Start Execution
+# Quick Start Execution
 
 Run the test  pipeline
 
