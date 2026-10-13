@@ -62,7 +62,7 @@ class FPMMicroscope:
         return {
             "lens": {
                 "na": self.lens.na,
-                "wavelength": self.lens.wavelength,
+
                 "magnification": self.lens.magnification,
             },
             "source": {
@@ -70,6 +70,7 @@ class FPMMicroscope:
                 "cols": self.source.cols,
                 "pitch": self.source.pitch,
                 "height": self.source.height,
+                "wavelength": self.source.wavelength,
             },
             "sensor": {
                 "pixel_pitch": self.sensor.pixel_pitch,

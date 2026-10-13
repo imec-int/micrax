@@ -49,7 +49,7 @@ class FPMConfig:
 
         return cls(
             na=lens.na,
-            wavelength=lens.wavelength,
+            wavelength=source.wavelength,
             pixel_size_lr=effective_pixel_pitch,
             fill_factor=sensor.fill_factor,
             sr_factor=sr_factor,

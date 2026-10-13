@@ -8,13 +8,9 @@ import numpy as np
 class ObjectiveLens:
     """Represents the optical objective lens."""
     na: float = 0.1
-    wavelength: float = 532e-9  # 532 nm (Green LED)
     magnification: float = 10.0
 
-    @property
-    def k0(self) -> float:
-        """Calculates wavevector magnitude in vacuum."""
-        return 2.0 * np.pi / self.wavelength
+
 
 
 @dataclass(frozen=True)
@@ -24,11 +20,17 @@ class LEDMatrix:
     cols: int = 7
     pitch: float = 4e-3    # Distance between LED centers (4 mm)
     height: float = 90e-3   # Distance to sample plane (90 mm)
+    wavelength: float = 532e-9  # 532 nm (Green LED)
 
     @property
     def num_leds(self) -> int:
         """Total count of LEDs in the array."""
         return self.rows * self.cols
+        
+    @property
+    def k0(self) -> float:
+        """Calculates wavevector magnitude in vacuum."""
+        return 2.0 * np.pi / self.wavelength
 
 @dataclass(frozen=True)
 class CameraSensor:

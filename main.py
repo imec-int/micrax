@@ -29,8 +29,8 @@ def main():
     print("=== Starting OO FPMMicroscope Simulation Pipeline ===")
 
     # 1. Custom Object-Oriented Microscope Setup
-    lens = ObjectiveLens(na=0.12, wavelength=532e-9, magnification=10.0)
-    source = LEDMatrix(rows=7, cols=7, pitch=4e-3, height=90e-3)
+    lens = ObjectiveLens(na=0.12, magnification=10.0)
+    source = LEDMatrix(rows=7, cols=7, pitch=4e-3, height=90e-3, wavelength=532e-9)
     sensor = CameraSensor(pixel_pitch=6.5e-6, fill_factor=0.85, noise_std=0.005)
 
     microscope = FPMMicroscope(lens=lens, source=source, sensor=sensor, sr_factor=4)
@@ -46,7 +46,7 @@ def main():
 
     print(
         f"Microscope: {microscope.source.num_leds} LEDs | NA = {microscope.lens.na} | "
-        f"Wavelength = {microscope.lens.wavelength*1e9:.1f} nm | "
+        f"Wavelength = {microscope.source.wavelength*1e9:.1f} nm | "
         f"Sample Pixel Pitch = {microscope.config.pixel_size_lr*1e6:.2f} um"
     )
 
