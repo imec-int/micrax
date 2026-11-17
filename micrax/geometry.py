@@ -10,8 +10,8 @@ from .config import FPMConfig
 def compute_led_positions(config: FPMConfig) -> np.ndarray:
     """Computes the 3D spatial coordinates (x, y, z) for each LED in the matrix.
 
-    The sample center is assumed to be at the origin (0, 0, 0).
-    The LED array is placed parallel to the sample at distance z = config.led_height.
+    If explicit `led_positions` are provided in `config`, they are returned directly.
+    Otherwise, a uniform rectangular grid centered at (0, 0, config.led_height) is generated.
 
     Args:
         config: System configuration dataclass instance.
@@ -19,6 +19,9 @@ def compute_led_positions(config: FPMConfig) -> np.ndarray:
     Returns:
         led_positions: NumPy array of shape (num_leds, 3) containing 3D (x, y, z) coordinates.
     """
+    if config.led_positions is not None:
+        return np.asarray(config.led_positions, dtype=np.float64)
+
     # Create row and column index grids centered around zero
     row_indices = np.arange(config.led_rows) - (config.led_rows - 1) / 2.0
     col_indices = np.arange(config.led_cols) - (config.led_cols - 1) / 2.0
