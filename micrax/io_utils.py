@@ -1,6 +1,6 @@
 """Input/Output utilities for processing wafer arrays and exporting HDF5 datasets."""
 
-from typing import Dict, Any, Tuple
+from typing import Any, Dict, Tuple
 import h5py
 import jax.numpy as jnp
 import numpy as np
@@ -64,7 +64,17 @@ def save_fpm_dataset_h5(
         h5f.create_dataset("gt_amplitude", data=gt_amplitude, compression="gzip", compression_opts=4)
         h5f.create_dataset("gt_phase", data=gt_phase, compression="gzip", compression_opts=4)
 
-        # Store simulation config attributes inside HDF5 file header
+        # Store simulation config parameters inside metadata group
         meta_grp = h5f.create_group("metadata")
         for key, value in metadata.items():
-            meta_grp.attrs[key] = value
+            if value is None:
+                continue
+            if key == "led_positions":
+                meta_grp.create_dataset(
+                    "led_positions",
+                    data=np.asarray(value, dtype=np.float32),
+                )
+            elif isinstance(value, (list, tuple, np.ndarray, jnp.ndarray)):
+                meta_grp.attrs[key] = np.asarray(value)
+            else:
+                meta_grp.attrs[key] = value
