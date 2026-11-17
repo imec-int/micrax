@@ -59,19 +59,26 @@ class FPMMicroscope:
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes microscope specifications into a dictionary."""
-        return {
-            "lens": {
-                "na": self.lens.na,
-
-                "magnification": self.lens.magnification,
-            },
-            "source": {
+        if self.source.is_custom and self.source.positions is not None:
+            source_dict: Dict[str, Any] = {
+                "positions": [list(pos) for pos in self.source.positions],
+                "wavelength": self.source.wavelength,
+            }
+        else:
+            source_dict = {
                 "rows": self.source.rows,
                 "cols": self.source.cols,
                 "pitch": self.source.pitch,
                 "height": self.source.height,
                 "wavelength": self.source.wavelength,
+            }
+
+        return {
+            "lens": {
+                "na": self.lens.na,
+                "magnification": self.lens.magnification,
             },
+            "source": source_dict,
             "sensor": {
                 "pixel_pitch": self.sensor.pixel_pitch,
                 "fill_factor": self.sensor.fill_factor,
@@ -82,17 +89,27 @@ class FPMMicroscope:
 
     def save_config(self, filepath: str) -> None:
         """Saves current microscope physical design to a JSON file."""
-        with open(filepath, "w") as f:
+        with open(filepath, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=4)
 
     @classmethod
     def load_config(cls, filepath: str) -> "FPMMicroscope":
         """Loads and instantiates an FPMMicroscope from a JSON file."""
-        with open(filepath, "r") as f:
+        with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
 
         lens = ObjectiveLens(**data["lens"])
-        source = LEDMatrix(**data["source"])
+
+        source_data = data["source"].copy()
+        if "positions" in source_data and source_data["positions"] is not None:
+            source = LEDMatrix.from_coordinates(
+                coordinates=source_data["positions"],
+                wavelength=source_data.get("wavelength", 532e-9),
+                default_height=source_data.get("height"),
+            )
+        else:
+            source_data.pop("positions", None)
+            source = LEDMatrix(**source_data)
 
         # Manejo de compatibilidad para JSONs antiguos que usaban 'pixel_size'
         sensor_data = data["sensor"].copy()
