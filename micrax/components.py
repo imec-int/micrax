@@ -1,7 +1,7 @@
 """Modular hardware components representing physical microscope parameters."""
 
 from dataclasses import dataclass
-from typing import Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Tuple, Union
 import numpy as np
 
 
@@ -19,8 +19,8 @@ class LEDMatrix:
 
     rows: int = 7
     cols: int = 7
-    pitch: float = 4e-3       # Distance between LED centers (4 mm)
-    height: float = 90e-3     # Distance to sample plane (90 mm)
+    pitch: float = 4e-3         # Distance between LED centers (4 mm)
+    height: float = 90e-3       # Distance to sample plane (90 mm)
     wavelength: float = 532e-9  # 532 nm (Green LED)
     positions: Optional[Tuple[Tuple[float, float, float], ...]] = None
 
@@ -89,6 +89,91 @@ class LEDMatrix:
             wavelength=wavelength,
             positions=frozen_positions,
         )
+
+    @classmethod
+    def from_ring(
+        cls,
+        num_leds: int,
+        radius: float,
+        height: float = 90e-3,
+        wavelength: float = 532e-9,
+        include_center: bool = True,
+        start_angle: float = 0.0,
+    ) -> "LEDMatrix":
+        """Creates a planar circular ring LED array at constant height z.
+
+        Args:
+            num_leds: Number of LEDs distributed along the ring circumference.
+            radius: Ring radius in meters.
+            height: Distance from the LED plane to the sample in meters.
+            wavelength: Illumination wavelength in meters.
+            include_center: If True, prepends an on-axis LED at (0, 0, height).
+            start_angle: Angular offset in radians for the first LED on the ring.
+
+        Returns:
+            LEDMatrix configured with circular ring coordinates.
+        """
+        if num_leds <= 0:
+            raise ValueError("'num_leds' must be a positive integer.")
+        if radius <= 0.0 or height <= 0.0:
+            raise ValueError("'radius' and 'height' must be positive.")
+
+        coords: List[Tuple[float, float, float]] = []
+        if include_center:
+            coords.append((0.0, 0.0, float(height)))
+
+        angles = np.linspace(0.0, 2.0 * np.pi, num_leds, endpoint=False) + start_angle
+        for angle in angles:
+            x = float(radius * np.cos(angle))
+            y = float(radius * np.sin(angle))
+            coords.append((x, y, float(height)))
+
+        return cls.from_coordinates(coords, wavelength=wavelength)
+
+    @classmethod
+    def from_dome(
+        cls,
+        rings: Sequence[Tuple[int, float]],
+        radius: float = 90e-3,
+        wavelength: float = 532e-9,
+        include_apex: bool = True,
+    ) -> "LEDMatrix":
+        """Creates a 3D hemispherical dome LED array centered on the sample origin.
+
+        Args:
+            rings: Sequence of (num_leds, zenith_angle_deg) pairs defining concentric rings.
+                   Zenith angle is measured from the optical axis z (0 < angle < 90 deg).
+            radius: Dome sphere radius in meters.
+            wavelength: Illumination wavelength in meters.
+            include_apex: If True, prepends an on-axis LED at the dome apex (0, 0, radius).
+
+        Returns:
+            LEDMatrix configured with 3D spherical dome coordinates.
+        """
+        if radius <= 0.0:
+            raise ValueError("'radius' must be positive.")
+        if not rings and not include_apex:
+            raise ValueError("Dome must contain at least one ring or include the apex LED.")
+
+        coords: List[Tuple[float, float, float]] = []
+        if include_apex:
+            coords.append((0.0, 0.0, float(radius)))
+
+        for count, zenith_deg in rings:
+            if count <= 0:
+                raise ValueError("Each ring must have a positive LED count.")
+            if not (0.0 < zenith_deg < 90.0):
+                raise ValueError(
+                    f"Zenith angle must be strictly between 0 and 90 degrees, got {zenith_deg}."
+                )
+            theta = np.deg2rad(zenith_deg)
+            r_xy = radius * np.sin(theta)
+            z = float(radius * np.cos(theta))
+            azimuths = np.linspace(0.0, 2.0 * np.pi, count, endpoint=False)
+            for phi in azimuths:
+                coords.append((float(r_xy * np.cos(phi)), float(r_xy * np.sin(phi)), z))
+
+        return cls.from_coordinates(coords, wavelength=wavelength)
 
     @property
     def is_custom(self) -> bool:
