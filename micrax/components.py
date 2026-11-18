@@ -1,7 +1,7 @@
 """Modular hardware components representing physical microscope parameters."""
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import Any, List, Mapping, Optional, Sequence, Tuple, Union
 import numpy as np
 
 
@@ -15,7 +15,7 @@ class ObjectiveLens:
 
 @dataclass(frozen=True)
 class LEDMatrix:
-    """Represents the 3D spatial LED array source (uniform grid or custom coordinates)."""
+    """Represents the 3D spatial LED array source (uniform grid, concentric rings, or custom coordinates)."""
 
     rows: int = 7
     cols: int = 7
@@ -23,6 +23,8 @@ class LEDMatrix:
     height: float = 90e-3       # Distance to sample plane (90 mm)
     wavelength: float = 532e-9  # 532 nm (Green LED)
     positions: Optional[Tuple[Tuple[float, float, float], ...]] = None
+    ring_specs: Optional[Tuple[Tuple[int, str, float, float], ...]] = None
+    include_center: bool = False
 
     def __post_init__(self) -> None:
         """Validates parameters and freezes custom coordinates into hashable float tuples."""
@@ -40,6 +42,13 @@ class LEDMatrix:
         else:
             if self.rows <= 0 or self.cols <= 0:
                 raise ValueError("'rows' and 'cols' must be positive integers.")
+
+        if self.ring_specs is not None:
+            frozen_rings = tuple(
+                (int(count), str(mode), float(val), float(angle))
+                for count, mode, val, angle in self.ring_specs
+            )
+            object.__setattr__(self, "ring_specs", frozen_rings)
 
     @classmethod
     def from_coordinates(
@@ -91,6 +100,112 @@ class LEDMatrix:
         )
 
     @classmethod
+    def from_rings(
+        cls,
+        rings: Sequence[Union[Mapping[str, Any], Tuple[int, float], Tuple[int, float, float]]],
+        height: float = 90e-3,
+        wavelength: float = 532e-9,
+        include_center: bool = False,
+    ) -> "LEDMatrix":
+        """Creates a planar concentric multi-ring LED array at constant height z.
+
+        Each item in `rings` can be:
+          - A dict with `'num_leds'` and either `'radius'` (meters) or `'na_illum'` (dimensionless),
+            plus an optional `'start_angle'` (radians, default 0.0).
+          - A tuple `(num_leds, radius)` or `(num_leds, radius, start_angle)`.
+
+        Args:
+            rings: Sequence of ring definitions ordered from inner to outer ring.
+            height: Distance from the LED plane to the sample in meters.
+            wavelength: Illumination wavelength in meters.
+            include_center: If True, prepends an on-axis LED at (0, 0, height).
+
+        Returns:
+            LEDMatrix instance with populated 3D positions and preserved ring metadata.
+        """
+        if height <= 0.0:
+            raise ValueError("'height' must be positive.")
+        if not rings and not include_center:
+            raise ValueError("Must provide at least one ring or set 'include_center=True'.")
+
+        coords: List[Tuple[float, float, float]] = []
+        if include_center:
+            coords.append((0.0, 0.0, float(height)))
+
+        parsed_specs: List[Tuple[int, str, float, float]] = []
+
+        for item in rings:
+            if isinstance(item, Mapping):
+                if "num_leds" not in item:
+                    raise ValueError("Each ring dictionary must contain 'num_leds'.")
+                count = int(item["num_leds"])
+                has_radius = "radius" in item and item["radius"] is not None
+                has_na = "na_illum" in item and item["na_illum"] is not None
+
+                if has_radius == has_na:
+                    raise ValueError(
+                        "Each ring dictionary must specify exactly one of 'radius' or 'na_illum'."
+                    )
+
+                start_angle = float(item.get("start_angle", 0.0))
+
+                if has_radius:
+                    radius = float(item["radius"])
+                    if radius < 0.0:
+                        raise ValueError("'radius' must be non-negative.")
+                    mode = "radius"
+                    spec_val = radius
+                else:
+                    na_illum = float(item["na_illum"])
+                    if not (0.0 <= na_illum < 1.0):
+                        raise ValueError(
+                            f"'na_illum' must be in [0.0, 1.0), got {na_illum}."
+                        )
+                    radius = float(height * np.tan(np.arcsin(na_illum)))
+                    mode = "na_illum"
+                    spec_val = na_illum
+            elif isinstance(item, (tuple, list)) and len(item) in (2, 3):
+                count = int(item[0])
+                radius = float(item[1])
+                start_angle = float(item[2]) if len(item) == 3 else 0.0
+                if radius < 0.0:
+                    raise ValueError("'radius' must be non-negative.")
+                mode = "radius"
+                spec_val = radius
+            else:
+                raise ValueError(
+                    "Ring entries must be dicts or (num_leds, radius[, start_angle]) tuples."
+                )
+
+            if count <= 0:
+                raise ValueError("'num_leds' in each ring must be a positive integer.")
+            if radius == 0.0 and count > 1:
+                raise ValueError("A zero-radius ring can only contain 1 central LED.")
+
+            parsed_specs.append((count, mode, spec_val, start_angle))
+
+            if radius == 0.0:
+                coords.append((0.0, 0.0, float(height)))
+            else:
+                angles = np.linspace(0.0, 2.0 * np.pi, count, endpoint=False) + start_angle
+                for angle in angles:
+                    x = float(radius * np.cos(angle))
+                    y = float(radius * np.sin(angle))
+                    coords.append((x, y, float(height)))
+
+        frozen_positions = tuple(coords)
+        return cls(
+            rows=len(frozen_positions),
+            cols=1,
+            pitch=0.0,
+            height=float(height),
+            wavelength=wavelength,
+            positions=frozen_positions,
+            ring_specs=tuple(parsed_specs),
+            include_center=bool(include_center),
+        )
+
+    @classmethod
     def from_ring(
         cls,
         num_leds: int,
@@ -100,7 +215,7 @@ class LEDMatrix:
         include_center: bool = True,
         start_angle: float = 0.0,
     ) -> "LEDMatrix":
-        """Creates a planar circular ring LED array at constant height z.
+        """Creates a planar single-ring LED array at constant height z.
 
         Args:
             num_leds: Number of LEDs distributed along the ring circumference.
@@ -113,22 +228,15 @@ class LEDMatrix:
         Returns:
             LEDMatrix configured with circular ring coordinates.
         """
-        if num_leds <= 0:
-            raise ValueError("'num_leds' must be a positive integer.")
-        if radius <= 0.0 or height <= 0.0:
-            raise ValueError("'radius' and 'height' must be positive.")
+        if radius <= 0.0:
+            raise ValueError("'radius' must be positive.")
 
-        coords: List[Tuple[float, float, float]] = []
-        if include_center:
-            coords.append((0.0, 0.0, float(height)))
-
-        angles = np.linspace(0.0, 2.0 * np.pi, num_leds, endpoint=False) + start_angle
-        for angle in angles:
-            x = float(radius * np.cos(angle))
-            y = float(radius * np.sin(angle))
-            coords.append((x, y, float(height)))
-
-        return cls.from_coordinates(coords, wavelength=wavelength)
+        return cls.from_rings(
+            rings=[{"num_leds": num_leds, "radius": radius, "start_angle": start_angle}],
+            height=height,
+            wavelength=wavelength,
+            include_center=include_center,
+        )
 
     @classmethod
     def from_dome(
@@ -179,6 +287,11 @@ class LEDMatrix:
     def is_custom(self) -> bool:
         """Whether the LED source uses explicit coordinates instead of a uniform grid."""
         return self.positions is not None
+
+    @property
+    def is_ring_based(self) -> bool:
+        """Whether the LED source was constructed from concentric ring specifications."""
+        return self.ring_specs is not None
 
     @property
     def num_leds(self) -> int:
