@@ -1,7 +1,7 @@
 """High-level Object-Oriented FPMMicroscope interface."""
 
 import json
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import jax.numpy as jnp
 import numpy as np
 
@@ -59,8 +59,25 @@ class FPMMicroscope:
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes microscope specifications into a dictionary."""
-        if self.source.is_custom and self.source.positions is not None:
+        if self.source.is_ring_based and self.source.ring_specs is not None:
+            rings_list: List[Dict[str, Any]] = []
+            for count, mode, val, angle in self.source.ring_specs:
+                ring_entry: Dict[str, Any] = {
+                    "num_leds": count,
+                    mode: val,
+                }
+                if angle != 0.0:
+                    ring_entry["start_angle"] = angle
+                rings_list.append(ring_entry)
+
             source_dict: Dict[str, Any] = {
+                "rings": rings_list,
+                "height": self.source.height,
+                "wavelength": self.source.wavelength,
+                "include_center": self.source.include_center,
+            }
+        elif self.source.is_custom and self.source.positions is not None:
+            source_dict = {
                 "positions": [list(pos) for pos in self.source.positions],
                 "wavelength": self.source.wavelength,
             }
@@ -101,7 +118,14 @@ class FPMMicroscope:
         lens = ObjectiveLens(**data["lens"])
 
         source_data = data["source"].copy()
-        if "positions" in source_data and source_data["positions"] is not None:
+        if "rings" in source_data and source_data["rings"] is not None:
+            source = LEDMatrix.from_rings(
+                rings=source_data["rings"],
+                height=source_data.get("height", 90e-3),
+                wavelength=source_data.get("wavelength", 532e-9),
+                include_center=source_data.get("include_center", False),
+            )
+        elif "positions" in source_data and source_data["positions"] is not None:
             source = LEDMatrix.from_coordinates(
                 coordinates=source_data["positions"],
                 wavelength=source_data.get("wavelength", 532e-9),
@@ -109,6 +133,7 @@ class FPMMicroscope:
             )
         else:
             source_data.pop("positions", None)
+            source_data.pop("rings", None)
             source = LEDMatrix(**source_data)
 
         # Manejo de compatibilidad para JSONs antiguos que usaban 'pixel_size'
