@@ -105,7 +105,7 @@ flowchart LR
     KV -->|"fpm_forward_pass"| LR
     
     LR -->|"FPMSimulator (norm + noise)"| NOISY["noisy_images_lr<br/>jnp.float32 (num_leds, H_lr, W_lr)"]
-    NOISY -->|"reconstruct_epie (NumPy)"| OUT["amplitude_hr, height_hr<br/>np.ndarray (H_hr, W_hr)"]
+    NOISY -->|"reconstruct_epie (JAX)"| OUT["amplitude_hr, height_hr<br/>np.ndarray (H_hr, W_hr)"]
 ```
 
 ### Sequence Diagram
@@ -137,7 +137,7 @@ sequenceDiagram
     participant Mic as FPMMicroscope
     participant Sim as FPMSimulator
     participant Core as optics / geometry (JAX)
-    participant Rec as reconstruct_epie (NumPy)
+    participant Rec as reconstruct_epie (JAX)
 
     User->>Mic: FPMMicroscope(lens, source, sensor)
     Mic->>Sim: FPMSimulator(config)
