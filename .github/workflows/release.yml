@@ -1,8 +1,9 @@
 name: Publish to PyPI
 
 on:
-  release:
-    types: [published]
+  push:
+    branches:
+      - master # Triggers the workflow every time you push code to master
 
 permissions:
   contents: read
@@ -11,7 +12,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write # Required for Trusted Publishing authentication without passwords
+      id-token: write # Required for Trusted Publishing authentication
 
     steps:
     - uses: actions/checkout@v4
