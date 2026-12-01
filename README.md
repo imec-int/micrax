@@ -195,3 +195,14 @@ Run the full simulation, HDF5 export, and reconstruction pipeline:
 ```bash
 python main.py
 ```
+
+## Authors
+
+Micrax was originally created by Daniel Arribas Velasco as a byproduct of his Bachelor Thesis 
+under the supervision of Hyun-su Kim and David Yagüe Cuevas.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+Copyright (c) 2026 imec
